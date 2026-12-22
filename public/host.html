@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Гонка-кричалка</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,800;1,900&display=swap">
+<style>
+:root{--sun:#ffd21c;--ink:#1b1512;--red:#e2231a;--road:#46403d}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--sun);color:var(--ink);font:500 18px/1.4 Rubik,Arial,sans-serif;min-height:100vh}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid #1f6fe0;outline-offset:3px}
+h1{margin:0;font-style:italic;font-weight:900;font-size:clamp(36px,5vw,84px);line-height:.95}
+.btn{border:3px solid var(--ink);background:#fff;border-radius:12px;padding:10px 18px;font-weight:800;min-height:48px}
+.go{background:var(--red);color:#fff;font-size:clamp(22px,2vw,34px);padding:16px 34px}
+.go:disabled{background:#d8b52a;color:#6d5a12;border-color:#a98b16;cursor:default}
+#lobby{min-height:100vh;display:grid;grid-template-columns:minmax(300px,34vw) 1fr;}
+#gate{background:var(--ink);color:#fff;padding:clamp(20px,2.5vw,48px);display:flex;flex-direction:column;justify-content:center;gap:18px;text-align:center}
+#gate p{margin:0;font-size:clamp(18px,1.5vw,28px)}
+#qr{background:#fff;border-radius:16px;padding:16px;width:min(100%,58vh);margin:auto;margin-block:0}#qr svg{display:block;width:100%;height:auto}
+#code{font-weight:800;font-size:clamp(48px,6vw,110px);line-height:1;letter-spacing:.12em;margin-right:-.12em;color:var(--sun)}
+#url{overflow-wrap:anywhere;font-size:clamp(16px,1.2vw,22px)!important}
+#pits{padding:clamp(20px,2.5vw,48px);display:flex;flex-direction:column;gap:22px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}.row.top{justify-content:space-between;align-items:start}
+#pits h2{margin:0;font-size:clamp(22px,2vw,32px)}
+#list{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;list-style:none;margin:0;padding:0}
+#list button{width:100%;border:0;background:none;padding:6px;border-radius:12px;font-weight:800;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list button:hover{background:#ffe780}#list svg{display:block;width:100%;height:58px;margin-bottom:4px}
+#list li.off{opacity:.4}
+label{display:grid;gap:4px;font-size:16px}select{border:3px solid var(--ink);border-radius:12px;background:#fff;min-height:48px;padding:0 12px;font-weight:800}
+#race{position:fixed;inset:0;background:var(--road)}canvas{display:block;width:100%;height:100%}
+#big{position:absolute;inset:0;display:grid;place-items:center;font-style:italic;font-weight:900;font-size:min(56vh,44vw);line-height:1;color:var(--sun);-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill;pointer-events:none}
+#big.word{font-size:min(30vh,17vw)}
+#res{position:fixed;inset:0;background:var(--sun);overflow:auto;padding:clamp(20px,3vw,56px);display:flex;flex-direction:column;gap:26px}
+#pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;max-width:1100px;width:100%;margin:0 auto}
+#pod div{text-align:center;font-weight:800;font-size:clamp(20px,2.4vw,40px);overflow-wrap:anywhere;line-height:1.1}
+#pod svg{display:block;width:70%;margin:0 auto 8px}#pod b{display:block;background:var(--ink);color:var(--sun);font-size:clamp(40px,5vw,90px);font-style:italic;font-weight:900;margin-top:10px;padding-top:10px;border-radius:12px 12px 0 0}
+#rest{columns:3 260px;list-style:none;margin:0 auto;padding:0;max-width:1100px;width:100%;font-size:20px}#rest li{display:flex;gap:12px;padding:5px 0;break-inside:avoid}#rest li b{width:2em;text-align:right}#rest li span{flex:1;overflow-wrap:anywhere}
+#lost{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 20px;border-radius:12px;font-weight:800;z-index:9}
+#phone{display:none;color:var(--ink);background:#fff;padding:14px;text-align:center;font-weight:800}
+#list.many{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:2px 8px}#list.many button{font-size:14px;padding:3px}#list.many svg{height:34px;margin:0}
+@media(min-width:801px){#lobby{height:100vh;min-height:560px}#gate,#pits{min-height:0;overflow:auto}#list{overflow:auto;min-height:90px}#pits>*:not(#list){flex:none}#qr{width:min(100%,46vh)}}
+@media(max-width:800px){#lobby{grid-template-columns:1fr;min-height:0}#phone{display:block}#qr{width:min(100%,300px)}}
+</style></head><body>
+<a id="phone" href="/play" data-t="phoneTip"></a>
+<main id="lobby">
+  <section id="gate"><p data-t="scan"></p><div id="qr"></div><p id="url"></p><div id="code"></div></section>
+  <section id="pits">
+    <div class="row top"><h1 data-t="title"></h1><div class="row"><button class="btn" id="lang"></button><button class="btn" id="full" data-t="full"></button></div></div>
+    <h2><span data-t="drivers"></span>: <span id="cnt">0</span></h2>
+    <p id="empty" data-t="empty" style="margin:0"></p><ul id="list"></ul>
+    <div class="row">
+      <label><span data-t="len"></span><select id="len"><option value="short" data-t="short"></option><option value="mid" data-t="mid"></option><option value="long" data-t="long"></option></select></label>
+      <label><span data-t="sens"></span><select id="sens"><option value="high" data-t="high"></option><option value="mid" data-t="midS"></option><option value="low" data-t="low"></option></select></label>
+    </div>
+    <div class="row"><button class="btn go" id="start" data-t="start" disabled></button><button class="btn" id="bot" data-t="bot"></button></div>
+  </section>
+</main>
+<section id="race" hidden><canvas id="cv"></canvas><div id="big"></div></section>
+<section id="res" hidden><h1 id="win"></h1><div id="pod"></div><ol id="rest"></ol>
+  <div class="row"><button class="btn go" id="again" data-t="again"></button><button class="btn" id="back" data-t="lobby"></button></div></section>
+<div id="lost" data-t="wait" hidden></div>
+<script src="/i18n.js"></script><script src="/qr.js"></script>
+<script>{
+const $ = id => document.getElementById(id);
+let ws, st = null, view = new Map(), time = 0, ac = null, goAt = 0;
+LANG = store.get('lang') || 'ru'; paintText();
+const say = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+
+function connect() {
+  let dead = false;
+  ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+  ws.onopen = () => { $('lost').hidden = true; ws.send(JSON.stringify({ t: 'host', code: store.get('code'), token: store.get('token'), lang: LANG })); };
+  ws.onclose = e => { if (dead) return; dead = true; $('lost').hidden = false;
+    if (e.code === 4000) $('lost').textContent = T('other'); else setTimeout(connect, 1000); };
+  ws.onmessage = e => handle(JSON.parse(e.data));
+}
+function handle(m) {
+  if (m.t === 'room') { store.set('code', m.code); store.set('token', m.token); qr(m.code); }
+  if (m.t === 'state') state(m);
+  if (m.t === 'count') { big(m.n); beep(420, .15); }
+  if (m.t === 'tick') { time = m.time; for (const [id, pos, lv, place] of m.p) { const v = view.get(id); if (v) { v.to = pos; v.lv = lv; if (place && !v.place) beep(660 + 80 * (3 - Math.min(3, place)), .25); v.place = place; } } }
+  if (m.t === 'result') result(m.list);
+}
+function qr(code) {
+  const url = location.origin + '/play?c=' + code, q = qrcode(0, 'M'); q.addData(url); q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+  $('code').textContent = code; $('url').textContent = T('orcode', { u: location.host + '/play' });
+}
+function big(s) { const b = $('big'); b.textContent = s; b.className = String(s).length > 1 ? 'word' : ''; }
+function state(m) {
+  const was = st && st.phase; st = m; LANG = m.lang; store.set('lang', LANG); paintText(); qr(m.code);
+  $('lang').textContent = LANG === 'ru' ? 'Қазақша' : 'Русский';
+  $('len').value = m.len; $('sens').value = m.sens; $('cnt').textContent = m.players.length;
+  $('start').disabled = !m.players.length; $('empty').hidden = m.players.length > 0;
+  $('list').className = m.players.length > 12 ? 'many' : '';
+  $('list').replaceChildren(...m.players.map(p => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.innerHTML = carSVG(p.n, 'aria-hidden="true"'); b.append(p.name); b.title = T('kick', { n: p.name });
+    b.onclick = () => say({ t: 'kick', id: p.id }); li.className = p.on ? '' : 'off'; li.append(b); return li;
+  }));
+  const racing = m.phase === 'count' || m.phase === 'race';
+  $('lobby').hidden = m.phase !== 'lobby'; $('race').hidden = !racing; if (m.phase !== 'done') $('res').hidden = true;
+  if (m.phase === 'count' && was !== 'count') { view = new Map(); time = 0; big(''); }
+  if (racing) for (const p of m.players) if (p.in) view.set(p.id, Object.assign(view.get(p.id) || { x: 0, to: 0, lv: 0, place: 0 }, { n: p.n, name: p.name }));
+  if (m.phase === 'race' && was !== 'race') { big(T('go')); goAt = performance.now(); beep(840, .5); }
+  if (racing) loop();
+}
+function result(list) {
+  $('win').textContent = T('win', { n: list[0].name });
+  const t = p => p.time ? p.time.toFixed(2) + ' ' + T('sec') : Math.round(p.pos * 100) + '%';
+  $('pod').replaceChildren(...[1, 0, 2].map(i => { const d = document.createElement('div'), p = list[i]; if (!p) return d;
+    d.innerHTML = carSVG(p.n, 'aria-hidden="true"'); d.append(p.name); const s = document.createElement('small'); s.style.cssText = 'display:block;font-size:.6em;font-weight:500;margin-top:4px'; s.textContent = t(p);
+    const b = document.createElement('b'); b.textContent = i + 1; b.style.height = ['24vh', '17vh', '11vh'][i]; d.append(s, b); return d; }));
+  $('rest').replaceChildren(...list.slice(3).map((p, i) => { const li = document.createElement('li'); const b = document.createElement('b'), s = document.createElement('span'), e = document.createElement('i'); b.textContent = i + 4; s.textContent = p.name; e.textContent = t(p); e.style.fontStyle = 'normal'; li.append(b, s, e); return li; }));
+  $('res').hidden = false; $('race').hidden = true;
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .3), i * 130));
+}
+function beep(f, d) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }
+
+// ---- трасса ----
+const cv = $('cv'), g = cv.getContext('2d'), sprites = {};
+const sprite = n => sprites[n] || (sprites[n] = Object.assign(new Image(), { src: 'data:image/svg+xml,' + encodeURIComponent(carSVG(n, 'width="512" height="256"')) }));
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let on = false, lastT = 0;
+function loop() { if (!on) { on = true; lastT = performance.now(); requestAnimationFrame(frame); } }
+function crowd(y0, y1, W, now, noise) {
+  g.fillStyle = '#7c1712'; g.fillRect(0, y0, W, y1 - y0);
+  const s = 34, cols = ['#ffd21c', '#f7efe2', '#f08a24', '#e9b7a0', '#ffffff', '#c9402f'];
+  for (let y = y0 + s * .7, r = 0; y < y1 - 4; y += s, r++) for (let x = (r % 2) * s / 2, i = 0; x < W + s; x += s, i++) {
+    const k = (i * 7 + r * 13) % 17, up = calm ? 0 : Math.max(0, Math.sin(now / 90 + k)) * noise * 14;
+    g.fillStyle = cols[(i * 5 + r * 3 + k) % 6]; g.beginPath(); g.arc(x, y - up, s * .27, 0, 7); g.fill();
+  }
+}
+function frame(now) {
+  if ($('race').hidden) { on = false; return; }
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  const d = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  g.setTransform(d, 0, 0, d, 0, 0);
+  const cars = [...view.values()].sort((a, b) => a.n - b.n), N = Math.max(1, cars.length);
+  const head = Math.max(52, H * .075), kerb = 12, lane = Math.min(120, (H - head - kerb * 2 - 8) / N), th = lane * N;
+  const y0 = head + kerb + Math.max(0, (H - head - kerb * 2 - th) / 2);
+  const noise = cars.reduce((s, c) => s + c.lv, 0) / N;
+  crowd(head, y0 - kerb, W, now, noise); crowd(y0 + th + kerb, H, W, now + 400, noise);
+  g.fillStyle = '#46403d'; g.fillRect(0, y0, W, th);
+  for (let x = 0, i = 0; x < W; x += 36, i++) { g.fillStyle = i % 2 ? '#fff' : '#e2231a'; g.fillRect(x, y0 - kerb, 36, kerb); g.fillRect(x, y0 + th, 36, kerb); }
+  const gut = Math.min(260, W * .17), ch = lane * .84, cw = ch * 2, x0 = gut + cw + 10, x1 = W - Math.max(46, W * .04), sq = Math.max(6, Math.min(16, lane / 4));
+  g.fillStyle = '#1b1512'; g.fillRect(0, y0, gut, th);
+  g.fillStyle = '#fff'; g.fillRect(x0, y0, 5, th);
+  for (let y = 0, r = 0; y < th; y += sq, r++) for (let c = 0; c < 3; c++) { g.fillStyle = (r + c) % 2 ? '#fff' : '#1b1512'; g.fillRect(x1 + c * sq, y0 + y, sq, Math.min(sq, th - y)); }
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2; g.setLineDash([22, 22]);
+  for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(gut, y0 + i * lane); g.lineTo(W, y0 + i * lane); g.stroke(); }
+  g.setLineDash([]); g.textBaseline = 'middle';
+  const fs = Math.max(11, Math.min(26, lane * .5));
+  const lead = Math.max(...cars.map(c => c.to), 0);
+  cars.forEach((c, i) => {
+    c.x += (c.to - c.x) * Math.min(1, dt * 9);
+    const yc = y0 + (i + .5) * lane, nose = x0 + (x1 - x0) * c.x;
+    // шум: полоса громкости под именем
+    g.fillStyle = colorOf(c.n); g.globalAlpha = .9; g.fillRect(0, yc + lane * .5 - Math.max(3, lane * .1), gut * c.lv, Math.max(3, lane * .1) - 1); g.globalAlpha = 1;
+    g.font = `800 ${fs}px Rubik,Arial,sans-serif`; g.textAlign = 'left'; g.fillStyle = c.to === lead && lead > 0 ? '#ffd21c' : '#fff';
+    g.fillText(c.name, 12, yc - lane * .04, gut - 20);
+    // крик: волны позади машины
+    if (c.lv > .12 && !c.place) { g.lineCap = 'round'; for (let k = 0; k < 3; k++) { const p = calm ? k / 3 : ((now / 500 + k / 3) % 1); g.strokeStyle = `rgba(255,210,28,${(1 - p) * c.lv})`; g.lineWidth = Math.max(2, lane * .07); g.beginPath(); g.arc(nose - cw, yc, ch * (.2 + p * .9 * c.lv), Math.PI * .72, Math.PI * 1.28); g.stroke(); } }
+    const sh = c.place || calm ? 0 : Math.sin(now / 22 + i) * c.lv * lane * .025, im = sprite(c.n);
+    if (im.complete) g.drawImage(im, nose - cw, yc - ch / 2 + sh, cw, ch);
+    if (c.place) { g.font = `italic 900 ${Math.min(64, lane * .8)}px Rubik,Arial,sans-serif`; g.textAlign = 'right'; g.fillStyle = '#ffd21c'; g.fillText(c.place, nose - cw - 14, yc + 2); }
+  });
+  g.fillStyle = '#ffd21c'; g.fillRect(0, 0, W, head); g.fillStyle = '#1b1512'; g.textAlign = 'left';
+  g.font = `italic 900 ${head * .55}px Rubik,Arial,sans-serif`; g.fillText(T('title'), 20, head / 2 + 2);
+  g.textAlign = 'right'; g.fillText(time.toFixed(1), W - 20, head / 2 + 2);
+  if (st.phase === 'race' && now - goAt > 1200) big('');
+  requestAnimationFrame(frame);
+}
+$('start').onclick = $('again').onclick = () => { ac = ac || new (window.AudioContext || webkitAudioContext)(); ac.resume(); say({ t: 'start' }); };
+$('back').onclick = () => say({ t: 'again' }); $('bot').onclick = () => say({ t: 'bot' });
+$('len').onchange = e => say({ t: 'set', len: e.target.value }); $('sens').onchange = e => say({ t: 'set', sens: e.target.value });
+$('lang').onclick = () => say({ t: 'set', lang: LANG === 'ru' ? 'kk' : 'ru' });
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+connect();
+}</script></body></html>

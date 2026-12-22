@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Гонка-кричалка</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,800;1,900&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#ffd21c;color:#1b1512;font:500 18px/1.4 Rubik,Arial,sans-serif;min-height:100vh;min-height:100dvh;display:grid}
+h1{margin:0;font-style:italic;font-weight:900;font-size:46px;line-height:.95}
+form{padding:24px;display:flex;flex-direction:column;gap:18px;justify-content:center;max-width:460px;width:100%;margin:auto}
+label{display:grid;gap:6px;font-weight:800}
+input{font:800 24px Rubik,Arial,sans-serif;border:3px solid #1b1512;border-radius:12px;padding:12px 14px;width:100%;background:#fff;color:#1b1512}#c{text-transform:uppercase;letter-spacing:.2em}
+button{font:800 24px Rubik,Arial,sans-serif;border:3px solid #1b1512;border-radius:12px;background:#e2231a;color:#fff;min-height:64px}button:disabled{opacity:.6}
+:focus-visible{outline:4px solid #1f6fe0;outline-offset:3px}p{margin:0}
+#err{background:#1b1512;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800}
+#drive{position:relative;overflow:hidden;background:#1b1512;color:#fff;display:grid;grid-template-rows:auto 1fr auto;padding:24px;text-align:center;user-select:none;-webkit-user-select:none}
+#fill{position:absolute;inset:0;transform-origin:bottom;transform:scaleY(0);background:var(--c)}
+#drive>*:not(#fill){position:relative}
+.chip{justify-self:center;background:#1b1512;border-radius:14px;padding:10px 20px;font-weight:800;font-size:22px;overflow-wrap:anywhere}
+.chip svg{display:block;width:150px;margin:0 auto 4px}
+#mid{align-self:center;justify-self:center;font-style:italic;font-weight:900;line-height:1;font-size:min(24vw,130px);-webkit-text-stroke:.09em #1b1512;paint-order:stroke fill;max-width:100%}
+#mid.t{font-size:min(12vw,56px)}
+</style></head><body>
+<form id="f"><h1 data-t="title"></h1>
+  <label id="cl"><span data-t="code"></span><input id="c" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+  <label><span data-t="name"></span><input id="n" maxlength="16" autocomplete="off" enterkeyhint="go"></label>
+  <p id="err" role="alert" hidden></p><button id="go" data-t="join"></button><p data-t="ask"></p></form>
+<main id="drive" hidden><div id="fill"></div><div class="chip" id="who"></div><div id="mid" aria-live="polite"></div><div class="chip" id="foot"></div></main>
+<script src="/i18n.js"></script>
+<script>{
+const $ = id => document.getElementById(id);
+const qc = (new URLSearchParams(location.search).get('c') || '').toUpperCase().slice(0, 4);
+LANG = store.get('lang') || 'ru'; paintText();
+if (qc) { $('c').value = qc; $('cl').hidden = true; }
+$('n').value = store.get('name') || '';
+let ws, st = null, key = store.get('key:' + qc), mic = null, db = -100, peak = -100, level = 0, stop = true, wake = null, place = 0, hits = 0;
+const err = k => { $('err').textContent = T(k); $('err').hidden = !k; };
+const out = k => { stop = true; key = null; store.set('key:' + $('c').value.toUpperCase(), null); $('drive').hidden = true; $('f').hidden = false; $('go').disabled = false; if (k === 'noroom') $('cl').hidden = false; err(k); if (ws) ws.close(); };
+
+async function openMic() {
+  const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx(); ctx.resume();
+  // выключаем обработку, иначе телефон сам приглушает крик
+  const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(s).connect(an);
+  return { ctx, s, an, buf: new Float32Array(2048) };
+}
+function listen() {
+  if (!mic) return;
+  mic.an.getFloatTimeDomainData(mic.buf); let e = 0; for (const x of mic.buf) e += x * x;
+  db = 10 * Math.log10(e / mic.buf.length + 1e-10); peak = Math.max(peak, db);
+}
+setInterval(() => { listen(); if (++hits % 2 === 0) { if (ws && ws.readyState === 1 && key && !stop) ws.send(JSON.stringify({ t: 'v', db: +peak.toFixed(1) })); peak = -100; } }, 50);
+async function awake() { try { wake = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || stop) return; awake();
+  if (mic) { mic.ctx.resume(); if (mic.s.getTracks().some(t => t.readyState === 'ended')) { try { mic = await openMic(); } catch { out('mic'); } } }
+});
+
+$('f').onsubmit = async e => {
+  e.preventDefault(); err('');
+  if ($('c').value.trim().length !== 4) return err('codeE');
+  if (!$('n').value.trim()) { $('n').focus(); return err('nameE'); }
+  $('go').disabled = true; $('n').blur(); store.set('name', $('n').value.trim());
+  try { mic = mic || await openMic(); } catch { $('go').disabled = false; return err('mic'); }
+  awake(); stop = false; connect();
+};
+function connect() {
+  const w = ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+  w.onopen = () => w.send(JSON.stringify({ t: 'join', code: $('c').value.toUpperCase(), name: $('n').value, key }));
+  w.onclose = e => { if (stop || w !== ws) return; if (e.code === 4000) return out('other'); mid(T('wait'), 1); setTimeout(() => !stop && connect(), 1000); };
+  w.onmessage = e => { const m = JSON.parse(e.data);
+    if (m.t === 'err') out({ noroom: 'noroom', name: 'nameE', full: 'fullE' }[m.e]);
+    if (m.t === 'kicked') out('kicked'); if (m.t === 'gone') out('gone');
+    if (m.t === 'you') { key = m.key; store.set('key:' + $('c').value.toUpperCase(), key); $('f').hidden = true; $('drive').hidden = false; }
+    if (m.t === 'state') state(m);
+    if (m.t === 'count') { mid(m.n); buzz(60); }
+    if (m.t === 'rank') foot(m.place + ' ' + T('place') + ' ' + T('of', { n: m.of }));
+    if (m.t === 'fin') { mid(T('finished'), 1); foot(m.place + ' ' + T('place')); place = m.place; buzz([80, 60, 200]); }
+    if (m.t === 'end') { mid(m.place); foot(T('place') + ' ' + T('of', { n: m.of })); }
+  };
+}
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+const mid = (s, small) => { $('mid').textContent = s; $('mid').className = small ? 't' : ''; };
+const foot = s => { $('foot').textContent = s; };
+function state(m) {
+  st = m; LANG = m.lang; store.set('lang', LANG); paintText();
+  $('drive').style.setProperty('--c', colorOf(m.n) === '#ffffff' ? '#c9c2b4' : colorOf(m.n));
+  $('who').innerHTML = carSVG(m.n, 'aria-hidden="true"'); $('who').append(m.name);
+  if (m.phase === 'lobby') { mid(T('test'), 1); foot(T('ready')); }
+  else if (!m.in) { if (m.phase !== 'done') { mid(T('next'), 1); foot(T('hold')); } }
+  else if (m.phase === 'race') { if (m.fin) { mid(T('finished'), 1); foot(m.fin + ' ' + T('place')); } else { mid(T('go')); foot(T('hold')); buzz(300); } }
+}
+(function draw() {
+  if (st) { const [lo, hi] = st.range, want = Math.max(0, Math.min(1, (db - lo) / (hi - lo))); level += (want - level) * (want > level ? .5 : .12); $('fill').style.transform = `scaleY(${level.toFixed(3)})`; }
+  requestAnimationFrame(draw);
+})();
+}</script></body></html>
