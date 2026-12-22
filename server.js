@@ -58,6 +58,10 @@ function hostState(r) {
 function playerState(r, p) {
   send(p.ws, { t: 'state', phase: r.phase, lang: r.lang, name: p.name, n: p.n, in: p.in, range: SENS[r.sens], fin: p.fin ? p.place : 0 });
 }
+// та же гонка для экранов телефонов
+const cast = (r, m) => { const s = JSON.stringify(m); for (const p of r.players.values()) if (p.ws && p.ws.readyState === 1) p.ws.send(s); };
+const carList = r => ({ t: 'cars', list: racers(r).map(p => ({ id: p.id, n: p.n, name: p.name })) });
+const track = r => ({ t: 'track', p: racers(r).map(p => [p.id, +p.pos.toFixed(3), p.place]) });
 function sync(r) { hostState(r); for (const p of r.players.values()) playerState(r, p); }
 
 function toLobby(r) {
@@ -70,7 +74,7 @@ function start(r) {
   toLobby(r);
   for (const p of r.players.values()) { p.in = true; p.db = -100; p.peak = 0; }
   r.phase = 'count'; r.t = 0; r.endAt = 0;
-  sync(r);
+  sync(r); cast(r, carList(r));
   [3, 2, 1].forEach((n, i) => r.timers.push(setTimeout(() => {
     const m = { t: 'count', n };
     send(r.host, m); for (const p of r.players.values()) send(p.ws, m);
@@ -83,6 +87,7 @@ function finish(r) {
   list.forEach((p, i) => { p.place = i + 1; });
   sync(r);
   send(r.host, { t: 'result', list: list.map(p => ({ id: p.id, n: p.n, name: p.name, time: p.fin, pos: p.pos, peak: p.peak })) });
+  cast(r, track(r));
   list.forEach(p => send(p.ws, { t: 'end', place: p.place, of: list.length }));
 }
 
@@ -110,6 +115,7 @@ function step(r, dt) {
     const list = ranked(r), done = list.filter(p => p.fin);
     for (const p of done) if (!p.place) { p.place = list.indexOf(p) + 1; send(p.ws, { t: 'fin', place: p.place }); }
     if (!r.endAt && done.length >= Math.min(3, list.length)) r.endAt = r.t + 8;
+    if (r.sub % 5 === 0) cast(r, track(r));
     if (r.sub % 8 === 0) list.forEach((p, i) => { if (!p.fin) send(p.ws, { t: 'rank', place: i + 1, of: list.length, pos: p.pos }); });
     if (done.length === list.length || (r.endAt && r.t > r.endAt) || r.t > MAX_RACE) finish(r);
   }
@@ -193,6 +199,7 @@ wss.on('connection', ws => {
         p.ws = ws; room = r; me = p;
         send(ws, { t: 'you', key: p.key });
         playerState(r, p); hostState(r);
+        if (r.phase !== 'lobby') { send(ws, carList(r)); send(ws, track(r)); }
       }
       return;
     }

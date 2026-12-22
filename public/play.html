@@ -13,19 +13,27 @@ input{font:800 24px Rubik,Arial,sans-serif;border:3px solid #1b1512;border-radiu
 button{font:800 24px Rubik,Arial,sans-serif;border:3px solid #1b1512;border-radius:12px;background:#e2231a;color:#fff;min-height:64px}button:disabled{opacity:.6}
 :focus-visible{outline:4px solid #1f6fe0;outline-offset:3px}p{margin:0}
 #err{background:#1b1512;color:#fff;border-radius:12px;padding:12px 14px;font-weight:800}
-#drive{position:relative;overflow:hidden;background:#1b1512;color:#fff;display:grid;grid-template-rows:auto 1fr auto;padding:24px;text-align:center;user-select:none;-webkit-user-select:none}
+#drive{position:relative;overflow:hidden;background:#1b1512;color:#fff;display:grid;grid-template-rows:auto 1fr auto;padding:24px;height:100vh;height:100dvh;text-align:center;user-select:none;-webkit-user-select:none}
 #fill{position:absolute;inset:0;transform-origin:bottom;transform:scaleY(0);background:var(--c)}
 #drive>*:not(#fill){position:relative}
 .chip{justify-self:center;background:#1b1512;border-radius:14px;padding:10px 20px;font-weight:800;font-size:22px;overflow-wrap:anywhere}
 .chip svg{display:block;width:150px;margin:0 auto 4px}
 #mid{align-self:center;justify-self:center;font-style:italic;font-weight:900;line-height:1;font-size:min(24vw,130px);-webkit-text-stroke:.09em #1b1512;paint-order:stroke fill;max-width:100%}
 #mid.t{font-size:min(12vw,56px)}
+#trk{display:grid;grid-auto-rows:minmax(0,46px);background:#46403d;border:3px solid #1b1512;border-radius:12px;overflow:hidden;font-weight:800;text-align:left;min-height:0}
+#drive.race{grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;padding:12px}
+.race #who svg{display:none}.race #who{padding:4px 16px}.race #mid{font-size:min(15vw,72px)}.race #mid.t{font-size:min(8vw,34px)}.race #foot{padding:6px 16px}
+.ln{display:grid;grid-template-columns:30% 1fr;min-height:0;border-bottom:1px dashed #8a827d}.ln.me{background:#ffd21c;color:#1b1512}
+.ln b{align-self:center;padding:0 6px;font-size:var(--fs);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd{position:relative;margin-right:0;border-right:7px dashed #fff}.me .rd{border-color:#1b1512}
+.rd svg{position:absolute;top:4%;height:92%;width:var(--w);left:0;transition:left .28s linear}
+.rd i{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:calc(var(--fs)*1.25);font-weight:900;line-height:1}
 </style></head><body>
 <form id="f"><h1 data-t="title"></h1>
   <label id="cl"><span data-t="code"></span><input id="c" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
   <label><span data-t="name"></span><input id="n" maxlength="16" autocomplete="off" enterkeyhint="go"></label>
   <p id="err" role="alert" hidden></p><button id="go" data-t="join"></button><p data-t="ask"></p></form>
-<main id="drive" hidden><div id="fill"></div><div class="chip" id="who"></div><div id="mid" aria-live="polite"></div><div class="chip" id="foot"></div></main>
+<main id="drive" hidden><div id="fill"></div><div class="chip" id="who"></div><div id="mid" aria-live="polite"></div><div id="trk" hidden></div><div class="chip" id="foot"></div></main>
 <script src="/i18n.js"></script>
 <script>{
 const $ = id => document.getElementById(id);
@@ -74,6 +82,7 @@ function connect() {
     if (m.t === 'you') { key = m.key; store.set('key:' + $('c').value.toUpperCase(), key); $('f').hidden = true; $('drive').hidden = false; }
     if (m.t === 'state') state(m);
     if (m.t === 'count') { mid(m.n); buzz(60); }
+    if (m.t === 'cars') cars(m.list); if (m.t === 'track') move(m.p);
     if (m.t === 'rank') foot(m.place + ' ' + T('place') + ' ' + T('of', { n: m.of }));
     if (m.t === 'fin') { mid(T('finished'), 1); foot(m.place + ' ' + T('place')); place = m.place; buzz([80, 60, 200]); }
     if (m.t === 'end') { mid(m.place); foot(T('place') + ' ' + T('of', { n: m.of })); }
@@ -82,7 +91,18 @@ function connect() {
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 const mid = (s, small) => { $('mid').textContent = s; $('mid').className = small ? 't' : ''; };
 const foot = s => { $('foot').textContent = s; };
+let rows = new Map();
+function cars(list) { // трасса со всеми машинами
+  const h = Math.min(46, innerHeight * .62 / Math.max(1, list.length)), w = Math.round(h * 1.84);
+  $('trk').style.setProperty('--fs', Math.max(9, Math.min(17, h * .55)) + 'px'); $('trk').style.setProperty('--w', w + 'px');
+  rows = new Map();
+  $('trk').replaceChildren(...list.map(p => { const d = document.createElement('div'), b = document.createElement('b'), r = document.createElement('div'), i = document.createElement('i');
+    d.className = 'ln' + (st && p.n === st.n && st.in ? ' me' : ''); b.textContent = p.name; r.className = 'rd'; r.innerHTML = carSVG(p.n, 'aria-hidden="true"'); r.append(i); d.append(b, r);
+    rows.set(p.id, { car: r.firstChild, i, w }); return d; }));
+}
+function move(l) { for (const [id, pos, pl] of l) { const r = rows.get(id); if (r) { r.car.style.left = `calc((100% - ${r.w}px) * ${pos})`; r.i.textContent = pl || ''; } } }
 function state(m) {
+  $('drive').className = m.phase === 'lobby' ? '' : 'race'; $('trk').hidden = m.phase === 'lobby';
   st = m; LANG = m.lang; store.set('lang', LANG); paintText();
   $('drive').style.setProperty('--c', colorOf(m.n) === '#ffffff' ? '#c9c2b4' : colorOf(m.n));
   $('who').innerHTML = carSVG(m.n, 'aria-hidden="true"'); $('who').append(m.name);
