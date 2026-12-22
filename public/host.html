@@ -30,6 +30,7 @@ label{display:grid;gap:4px;font-size:16px}select{border:3px solid var(--ink);bor
 #race{position:fixed;inset:0;background:var(--road)}canvas{display:block;width:100%;height:100%}
 #big{position:absolute;inset:0;display:grid;place-items:center;font-style:italic;font-weight:900;font-size:min(56vh,44vw);line-height:1;color:var(--sun);-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill;pointer-events:none}
 #big.word{font-size:min(30vh,17vw)}
+#stop{position:absolute;top:0;left:50%;transform:translateX(-50%);height:max(52px,7.5vh);padding:0 26px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:clamp(17px,1.6vw,26px)}
 #res{position:fixed;inset:0;background:var(--sun);overflow:auto;padding:clamp(20px,3vw,56px);display:flex;flex-direction:column;gap:26px}
 #pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;max-width:1100px;width:100%;margin:0 auto}
 #pod div{text-align:center;font-weight:800;font-size:clamp(20px,2.4vw,40px);overflow-wrap:anywhere;line-height:1.1}
@@ -55,7 +56,7 @@ label{display:grid;gap:4px;font-size:16px}select{border:3px solid var(--ink);bor
     <div class="row"><button class="btn go" id="start" data-t="start" disabled></button><button class="btn" id="bot" data-t="bot"></button></div>
   </section>
 </main>
-<section id="race" hidden><canvas id="cv"></canvas><div id="big"></div></section>
+<section id="race" hidden><canvas id="cv"></canvas><div id="big"></div><button id="stop" data-t="stop"></button></section>
 <section id="res" hidden><h1 id="win"></h1><div id="pod"></div><ol id="rest"></ol>
   <div class="row"><button class="btn go" id="again" data-t="again"></button><button class="btn" id="back" data-t="lobby"></button></div></section>
 <div id="lost" data-t="wait" hidden></div>
@@ -173,6 +174,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $('start').onclick = $('again').onclick = () => { ac = ac || new (window.AudioContext || webkitAudioContext)(); ac.resume(); say({ t: 'start' }); };
+$('stop').onclick = () => say({ t: 'stop' });
 $('back').onclick = () => say({ t: 'again' }); $('bot').onclick = () => say({ t: 'bot' });
 $('len').onchange = e => say({ t: 'set', len: e.target.value }); $('sens').onchange = e => say({ t: 'set', sens: e.target.value });
 $('lang').onclick = () => say({ t: 'set', lang: LANG === 'ru' ? 'kk' : 'ru' });

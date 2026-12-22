@@ -149,7 +149,9 @@ function addPlayer(r, o) {
 }
 
 const hostActions = {
-  start, again: r => { toLobby(r); sync(r); },
+  start,
+  stop: r => { if (r.phase === 'race') finish(r); else if (r.phase === 'count') { toLobby(r); sync(r); } },
+  again: r => { toLobby(r); sync(r); },
   set(r, m) {
     if (['ru', 'kk'].includes(m.lang)) r.lang = m.lang;
     if (Object.hasOwn(LENGTHS, m.len)) r.len = m.len;
